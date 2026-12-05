@@ -21,17 +21,17 @@ export interface Scene {
 
 // Which halftone sky each scene sits under. Change a value to re-skin a scene.
 const projectSkies: Record<string, SkyKey> = {
-  cairn: "forest",
+  cairn: "dawn",
   xplot: "mono",
-  meridian: "night",
+  meridian: "aurora",
   redline: "ember",
   lumina: "sun",
 };
 const roleSkies: Record<string, SkyKey> = {
   superlaw: "cyan",
   cryptk: "night",
-  ascendeum: "sun",
-  infosys: "forest",
+  ascendeum: "forest",
+  infosys: "storm",
 };
 
 // Marks fetched from each product's or company's own site. Infosys's is a wordmark, so it sits on a white tile. To add another,
@@ -106,8 +106,8 @@ export function buildScenes(): Scene[] {
       label: "Say hello",
       note: "",
       kind: "hello",
-      icon: "/footer.jpg",
-      sky: "night",
+      icon: "/icons/hello.jpg",
+      sky: "dusk",
       seed: 3,
     },
   ];

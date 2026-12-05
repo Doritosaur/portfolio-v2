@@ -48,7 +48,10 @@ export const metadata: Metadata = {
     description,
     images: ["/og.jpg"],
   },
-  icons: { icon: "/me.jpg", apple: "/me.jpg" },
+  icons: {
+    icon: [{ url: "/icon-64.jpg", sizes: "64x64", type: "image/jpeg" }],
+    apple: [{ url: "/icon-180.jpg", sizes: "180x180", type: "image/jpeg" }],
+  },
 };
 
 export const viewport: Viewport = {

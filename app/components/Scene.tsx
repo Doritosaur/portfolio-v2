@@ -12,7 +12,7 @@ const scenes = buildScenes();
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 const pill =
-  "glass flex h-8 items-center justify-center rounded-full px-3.5 text-[13px] transition-colors hover:bg-current/10";
+  "pill-tight glass flex h-8 items-center justify-center rounded-full px-3.5 text-[13px] transition-colors hover:bg-current/10";
 
 // Pixel-stepped top edge for the footer photo, generated once so server and client agree.
 const photoClip = (() => {
@@ -82,7 +82,7 @@ function Copy({ scene }: { scene: SceneData }) {
           alt="A black cat in clouds, listening to music through earbuds"
           width={736}
           height={1308}
-          className="mb-3 aspect-[4/3] max-h-[26vh] w-full rounded-[12px] object-cover object-[50%_34%] sm:aspect-square sm:max-h-none sm:object-[50%_44%]"
+          className="hide-short mb-3 aspect-[4/3] max-h-[26vh] w-full rounded-[12px] object-cover object-[50%_34%] sm:aspect-square sm:max-h-none sm:object-[50%_44%]"
         />
         <h2 className="text-[14px] font-medium tracking-[-0.01em]">I love building things with computers.</h2>
         <p className="mt-2 text-[14px] leading-[1.55] opacity-90">
@@ -90,7 +90,7 @@ function Copy({ scene }: { scene: SceneData }) {
           backend to the interface, and I like turning ideas into something real, from the systems
           behind an application to the details that make a product feel right.
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-current/25 pt-3">
+        <div className="hide-short mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-current/25 pt-3">
           {skills.map((g) => (
             <div key={g.category}>
               <h3 className="text-[12px] font-medium">{g.category}</h3>
@@ -352,7 +352,7 @@ export default function Scene() {
           aria-label="Aman Adhikari, back to the start"
         >
           <Glyph scene={scenes[0]} size={24} />
-          <span>{hero.name}</span>
+          <span className="max-[359px]:hidden">{hero.name}</span>
         </button>
         <div className="flex items-center gap-2">
           <a href={hero.resumeLink} {...external} style={d(0.38)} className={`intro ${pill}`}>
@@ -568,6 +568,15 @@ export default function Scene() {
           {id === "home" && (
             <p className="intro absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 text-[11px] opacity-80 sm:block" style={d(0.9)}>
               Scroll, or use ↑ ↓
+            </p>
+          )}
+          {id === "home" && (
+            <p
+              className="intro absolute bottom-[58px] left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap text-[11px] opacity-80 sm:hidden"
+              style={d(0.9)}
+            >
+              Swipe to explore
+              <span className="swipe-nudge" aria-hidden="true">→</span>
             </p>
           )}
         </>

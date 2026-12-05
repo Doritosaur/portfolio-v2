@@ -198,3 +198,32 @@ button:focus-visible {
     transition: none;
   }
 }
+
+/* Small, short phones (e.g. 320x568): drop the extras on the start card so the text never
+   reaches up into the header. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .hide-short {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .pill-tight {
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+}
+
+/* Phone-only "Swipe to explore" hint: the arrow nudges sideways a few times, then rests. */
+.swipe-nudge {
+  display: inline-block;
+  animation: nudge 1.4s ease-in-out 1.2s 3;
+}
+@keyframes nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-nudge {
+    animation: none;
+  }
+}

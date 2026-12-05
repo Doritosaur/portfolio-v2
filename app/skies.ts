@@ -1,6 +1,6 @@
-// Seven halftone skies. Colours are the palettes printed on each sky card:
+// Eleven halftone skies. Colours are the palettes printed on each sky card:
 // bg is the paper (or night), ramp runs from the faintest dots to the heaviest ones.
-export type SkyKey = "sun" | "azure" | "ember" | "cyan" | "night" | "forest" | "mono";
+export type SkyKey = "sun" | "azure" | "dawn" | "dusk" | "storm" | "aurora" | "ember" | "cyan" | "night" | "forest" | "mono";
 
 export interface SkySpec {
   /** Paper colour behind the dots. */
@@ -37,6 +37,42 @@ export const SKIES: Record<SkyKey, SkySpec> = {
     stars: 0,
     angle: 0.5,
     light: true,
+  },
+  dawn: {
+    bg: "#FFF1EC",
+    ramp: ["#FFD9D2", "#F28FA6", "#8E4FB0", "#3A2370"],
+    fg: "#2A1540",
+    cloud: "#5A2E86",
+    stars: 0,
+    angle: 0.48,
+    light: true,
+  },
+  dusk: {
+    bg: "#15121F",
+    ramp: ["#1B1729", "#40376A", "#8A6B9C", "#DDB9A6"],
+    fg: "#F2EDF5",
+    cloud: "#DDB9A6",
+    stars: 0.35,
+    angle: 0.58,
+    light: false,
+  },
+  storm: {
+    bg: "#E9EDF1",
+    ramp: ["#D5DBE3", "#8A96A8", "#4A5568", "#1B2230"],
+    fg: "#111827",
+    cloud: "#2D3748",
+    stars: 0,
+    angle: 0.46,
+    light: true,
+  },
+  aurora: {
+    bg: "#06110F",
+    ramp: ["#0B1F1A", "#1FBF8F", "#5CF2C4", "#D8FFF1"],
+    fg: "#E6FFF6",
+    cloud: "#D8FFF1",
+    stars: 0.6,
+    angle: 0.6,
+    light: false,
   },
   ember: {
     bg: "#120806",
