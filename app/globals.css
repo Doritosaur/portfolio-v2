@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --fg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #07224d;
+}
+@property --dot {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 7px;
+}
+
+:root {
+  --bg: #ffffff;
+  --fg: #07224d;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@theme inline {
+  --color-paper: var(--fg);
+  --font-sans: var(--font-host), ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  background: #ffffff;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* keeps text legible when halftone dots drift behind it */
+.on-dots {
+  color: var(--fg);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---- sky: the canvas paints the dots; these colours drive text, glass and scrims ---- */
+.sky {
+  background: var(--bg);
+  transition:
+    --bg 0.9s var(--ease-in-out-soft),
+    --fg 0.9s var(--ease-in-out-soft);
+}
+
+.grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.38;
+  mix-blend-mode: overlay;
+  background-size: 256px 256px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Footer photo for the contact scene, shown at its natural portrait shape and centred.
+   Its top edge is cut in pixel-sized steps by an inline clip-path. */
+.footer-photo {
+  --h: 46vh;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--h);
+  width: calc(var(--h) * 928 / 1232);
+  margin-inline: auto;
+  background:
+    linear-gradient(rgb(5 8 14 / 0) 55%, rgb(5 8 14 / 0.6)),
+    url("/footer.jpg") 50% 50% / cover no-repeat, #050810;
+  transition: transform 0.9s var(--ease-out-soft);
+}
+@media (max-width: 639px) {
+  .footer-photo {
+    --h: 40vh;
+    width: 100%;
+  }
+}
+
+/* Soft dark gradients behind the text and index keep them readable on any scene. */
+.text-scrim,
+.index-scrim {
+  pointer-events: none;
+  position: absolute;
+  bottom: 0;
+}
+.text-scrim {
+  right: 0;
+  width: min(680px, 100%);
+  height: 64%;
+  background: radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--bg) 62%, transparent), transparent 68%);
+}
+.index-scrim {
+  left: 0;
+  width: 460px;
+  height: 78%;
+  background: radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--bg) 50%, transparent), transparent 70%);
+}
+@media (max-width: 639px) {
+  .text-scrim {
+    width: 100%;
+    height: 52%;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 70%, transparent));
+  }
+  .index-scrim {
+    display: none;
+  }
+}
+
+/* ---- glass ---- */
+.glass {
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+  box-shadow:
+    inset 0 1px color-mix(in srgb, var(--bg) 60%, transparent),
+    0 12px 40px color-mix(in srgb, var(--fg) 12%, transparent);
+}
+
+/* ---- motion: one intro, one text entrance ---- */
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(10px);
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes halftone-in {
+  from {
+    --dot: 0px;
+  }
+  to {
+    --dot: 7px;
+  }
+}
+
+.intro {
+  animation: intro-rise 0.8s var(--ease-out-soft) backwards;
+  animation-delay: var(--d, 0s);
+}
+.card-in {
+  animation: card-in 0.4s var(--ease-out-soft) both;
+}
+.halftone-in {
+  -webkit-mask-image: radial-gradient(circle, #000 var(--dot), transparent calc(var(--dot) + 0.6px));
+  mask-image: radial-gradient(circle, #000 var(--dot), transparent calc(var(--dot) + 0.6px));
+  -webkit-mask-size: 9px 9px;
+  mask-size: 9px 9px;
+  animation: halftone-in 0.9s var(--ease-in-out-soft) 0.2s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro,
+  .card-in,
+  .halftone-in {
+    animation: none;
+  }
+  .sky,
+  .footer-photo {
+    transition: none;
+  }
+}

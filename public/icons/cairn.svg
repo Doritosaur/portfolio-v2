@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Cairn app icon: three stacked rounded bars (a cairn) in white on a blue rounded square.
+       Source for `npx tauri icon` (render to a 1024px transparent PNG first). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f8cf0"/>
+      <stop offset="1" stop-color="#1a56c4"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#bg)"/>
+  <rect x="192" y="640" width="640" height="190" rx="95" fill="#ffffff"/>
+  <rect x="272" y="426" width="480" height="190" rx="95" fill="#ffffff" fill-opacity="0.86"/>
+  <rect x="372" y="212" width="280" height="190" rx="95" fill="#ffffff" fill-opacity="0.7"/>
+</svg>

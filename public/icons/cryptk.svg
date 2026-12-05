@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 264">
+  <defs>
+    <style>
+      .cls-1, .cls-2 {
+        stroke-miterlimit: 10;
+      }
+
+      .cls-1, .cls-2, .cls-3 {
+        fill: none;
+        stroke: #090A0B;
+        stroke-width: 8px;
+      }
+
+      .cls-1, .cls-3 {
+        stroke-linecap: round;
+      }
+
+      .cls-3 {
+        stroke-linejoin: round;
+      }
+    </style>
+  </defs>
+  <line class="cls-2" x1="27.43" y1="236.53" x2="64.92" y2="199.06"/>
+  <line class="cls-1" x1="64.91" y1="199.07" x2="139.89" y2="199.07"/>
+  <line class="cls-2" x1="156.39" y1="182.57" x2="139.89" y2="199.07"/>
+  <line class="cls-2" x1="65.05" y1="124.88" x2="64.91" y2="198.7"/>
+  <line class="cls-3" x1="131.46" y1="58.63" x2="65.22" y2="125.05"/>
+  <line class="cls-2" x1="234.97" y1="28.39" x2="111.13" y2="150.14"/>
+  <line class="cls-2" x1="205.88" y1="117.47" x2="205.39" y2="57.96"/>
+  <ellipse class="cls-2" cx="101.93" cy="162.06" rx="13.63" ry="13.67"/>
+  <ellipse class="cls-2" cx="205.61" cy="133.33" rx="13.63" ry="13.67"/>
+  <ellipse class="cls-2" cx="168.32" cy="170.63" rx="13.63" ry="13.67"/>
+  <ellipse class="cls-2" cx="142.23" cy="47.83" rx="13.63" ry="13.67"/>
+  <ellipse class="cls-2" cx="246.37" cy="17.67" rx="13.63" ry="13.67"/>
+  <ellipse class="cls-2" cx="17.63" cy="246.33" rx="13.63" ry="13.67"/>
+</svg>

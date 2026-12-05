@@ -1,0 +1,597 @@
+"use client";
+
+import Image from "next/image";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { hero, skills } from "../content";
+import { buildScenes, type Scene as SceneData } from "../scenes";
+import Halftone from "./Halftone";
+import Sky from "./Sky";
+import { SKIES } from "../skies";
+
+const scenes = buildScenes();
+
+const external = { target: "_blank", rel: "noopener noreferrer" } as const;
+const pill =
+  "glass flex h-8 items-center justify-center rounded-full px-3.5 text-[13px] transition-colors hover:bg-current/10";
+
+// Pixel-stepped top edge for the footer photo, generated once so server and client agree.
+const photoClip = (() => {
+  const steps = 16;
+  const rnd = (n: number) => {
+    const x = Math.sin(n * 91.7 + 12.3) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const pts = ["0% 100%"];
+  for (let i = 0; i < steps; i++) {
+    const h = 6 + Math.round(rnd(i) * 5) * 7;
+    pts.push(`${((i / steps) * 100).toFixed(2)}% ${h}px`, `${(((i + 1) / steps) * 100).toFixed(2)}% ${h}px`);
+  }
+  pts.push("100% 100%");
+  return `polygon(${pts.join(", ")})`;
+})();
+
+function handle(url: string) {
+  return new URL(url).pathname.split("/").filter(Boolean).pop() ?? "";
+}
+
+function Avatar({ size }: { size: number }) {
+  return (
+    <Image
+      src="/me.jpg"
+      alt=""
+      width={size * 2}
+      height={size * 2}
+      className="shrink-0 rounded-full object-cover object-[50%_40%]"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+function Glyph({ scene, size = 18 }: { scene: SceneData; size?: number }) {
+  if (scene.kind === "home") return <Avatar size={size} />;
+  if (scene.icon) {
+    return (
+      <span
+        className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] ${scene.iconBg ? "p-[2px]" : ""}`}
+        style={{ width: size, height: size, background: scene.iconBg }}
+      >
+        <Image src={scene.icon} alt="" width={size * 2} height={size * 2} unoptimized className={`size-full ${scene.kind === "hello" ? "object-cover object-[50%_35%]" : "object-contain"}`} />
+      </span>
+    );
+  }
+  const hue = [...scene.label].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360;
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-[10px] font-medium text-white"
+      style={{ background: `hsl(${hue} 42% 40%)` }}
+    >
+      {scene.label[0]}
+    </span>
+  );
+}
+
+function Copy({ scene }: { scene: SceneData }) {
+  const { kind, project, role } = scene;
+
+  if (kind === "home") {
+    return (
+      <>
+        <Image
+          src="/about.jpg"
+          alt="A black cat in clouds, listening to music through earbuds"
+          width={736}
+          height={1308}
+          className="mb-3 aspect-[4/3] max-h-[26vh] w-full rounded-[12px] object-cover object-[50%_34%] sm:aspect-square sm:max-h-none sm:object-[50%_44%]"
+        />
+        <h2 className="text-[14px] font-medium tracking-[-0.01em]">I love building things with computers.</h2>
+        <p className="mt-2 text-[14px] leading-[1.55] opacity-90">
+          I’m Aman, a full stack engineer in Bengaluru. I build products end to end, from the
+          backend to the interface, and I like turning ideas into something real, from the systems
+          behind an application to the details that make a product feel right.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-current/25 pt-3">
+          {skills.map((g) => (
+            <div key={g.category}>
+              <h3 className="text-[12px] font-medium">{g.category}</h3>
+              <p className="mt-0.5 text-[12px] leading-snug opacity-80">{g.items.join(", ")}</p>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  if (project) {
+    return (
+      <>
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-[14px] font-medium tracking-[-0.01em]">{project.title}</h2>
+          <span className="text-[12px] opacity-75">{scene.note}</span>
+        </div>
+        <p className="mt-2 text-[14px] leading-[1.55] opacity-90">{project.longDescription}</p>
+        {project.tags.length > 0 && (
+          <p className="mt-3 border-t border-current/30 pt-3 text-[12px] opacity-80">
+            {project.tags.join(", ")}
+          </p>
+        )}
+        {project.link && (
+          <a href={project.link} {...external} className={`${pill} mt-3 w-fit gap-2`}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2.5" />
+              <path d="M3 9h18" />
+            </svg>
+            Open app
+            <span aria-hidden="true">↗</span>
+          </a>
+        )}
+      </>
+    );
+  }
+
+  if (role) {
+    return (
+      <>
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-[14px] font-medium tracking-[-0.01em]">{role.company}</h2>
+          <span className="text-[12px] opacity-75">{role.role}</span>
+        </div>
+        <p className="mt-2 text-[14px] leading-[1.55] opacity-90">{role.summary}</p>
+        <p className="mt-2 text-[12px] opacity-75">{role.period}</p>
+      </>
+    );
+  }
+
+  return null;
+}
+
+export default function Scene() {
+  const [id, setId] = useState("home");
+  const index = Math.max(0, scenes.findIndex((s) => s.id === id));
+  const scene = scenes[index];
+  const hello = scene.kind === "hello";
+
+  // Live preview of the project in the middle of the screen; collapsed until the visitor opens it.
+  const [preview, setPreview] = useState(false);
+  const previewLink = scene.project?.link;
+  const previewRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Move focus into the modal when it opens and give it back to where it came from on close.
+  useEffect(() => {
+    if (!preview) return;
+    const before = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => {
+      requestAnimationFrame(() => (before?.isConnected ? before : previewRef.current)?.focus());
+    };
+  }, [preview]);
+  const trapTab = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab") return;
+    const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>("a[href],button,iframe") ?? []);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  const [barWidth, setBarWidth] = useState(0);
+  useEffect(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:100px;height:100px;overflow:scroll";
+    document.body.appendChild(probe);
+    setBarWidth(probe.offsetWidth - probe.clientWidth);
+    probe.remove();
+  }, []);
+
+  const sky = SKIES[scene.sky];
+
+  const select = (next: string) => {
+    setId(next);
+    history.replaceState(null, "", next === "home" ? location.pathname : `#${next}`);
+  };
+  const step = (by: number) => select(scenes[(index + by + scenes.length) % scenes.length].id);
+
+  // Open on the scene named in the URL hash, and follow manual hash edits.
+  useEffect(() => {
+    const read = () => {
+      const h = location.hash.slice(1);
+      setId(scenes.some((s) => s.id === h) ? h : "home");
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+
+  // Arrow keys, wheel and swipe all move through the index.
+  const wheel = useRef({ acc: 0, until: 0 });
+  const touch = useRef<[number, number] | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (preview) {
+        if (e.key === "Escape") setPreview(false);
+        return;
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const by = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+      if (!by) return;
+      e.preventDefault();
+      step(by);
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (preview) return;
+      const w = wheel.current;
+      const now = performance.now();
+      if (now < w.until) return;
+      w.acc += e.deltaY;
+      if (Math.abs(w.acc) < 60) return;
+      step(w.acc > 0 ? 1 : -1);
+      w.acc = 0;
+      w.until = now + 650;
+    };
+    const onStart = (e: TouchEvent) => {
+      touch.current = [e.touches[0].clientX, e.touches[0].clientY];
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (preview) return;
+      const t0 = touch.current;
+      touch.current = null;
+      if (!t0) return;
+      const dx = e.changedTouches[0].clientX - t0[0];
+      const dy = e.changedTouches[0].clientY - t0[1];
+      const d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+      if (Math.abs(d) > 50) step(d < 0 ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchend", onEnd);
+    };
+  });
+
+  // Keep the active chip centred in the mobile strip. Scroll the strip itself:
+  // scrollIntoView would also shift the fixed page behind it.
+  const chips = useRef<HTMLDivElement>(null);
+
+  // Tell the cloud layer where the description sits so clouds never drift behind it.
+  const textRef = useRef<HTMLElement>(null);
+  const zone = useRef<DOMRect | null>(null);
+
+  // The menu (desktop index or mobile chips) and header controls are kept clear of clouds too.
+  const navRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const chrome = useRef<DOMRect[]>([]);
+  useEffect(() => {
+    const measure = () => {
+      const found: DOMRect[] = [];
+      const add = (el: Element | null | undefined) => {
+        const r = el?.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) found.push(r);
+      };
+      add(navRef.current);
+      add(chips.current);
+      add(previewRef.current);
+      for (const c of Array.from(headerRef.current?.children ?? [])) add(c);
+      chrome.current = found;
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [id, preview]);
+
+  // Footer photo rect (matches the CSS: portrait, centred, 46vh tall, 40vh on phones).
+  const photo = useRef<DOMRect | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      if (!hello) {
+        photo.current = null;
+        return;
+      }
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const ph = h * (w < 640 ? 0.4 : 0.46);
+      const pw = w < 640 ? w : (ph * 928) / 1232;
+      photo.current = new DOMRect((w - pw) / 2, h - ph, pw, ph);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [hello]);
+  useEffect(() => {
+    const measure = () => {
+      zone.current = textRef.current?.getBoundingClientRect() ?? null;
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [id]);
+  useEffect(() => {
+    const row = chips.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!row || !chip) return;
+    row.scrollTo({
+      left: chip.offsetLeft - (row.clientWidth - chip.clientWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [id]);
+
+  // Text, glass and scrims all follow the sky's ink and paper colours.
+  const vars = { "--bg": sky.bg, "--fg": sky.fg } as CSSProperties;
+  const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
+
+  return (
+    <div className="sky on-dots fixed inset-0 overflow-hidden" style={vars}>
+      <Sky spec={sky} zone={zone} />
+      <div
+        className="footer-photo"
+        aria-hidden="true"
+        style={{ clipPath: photoClip, transform: hello ? "none" : "translateY(105%)" }}
+      />
+
+      <div className="halftone-in absolute inset-0">
+        <Halftone seed={scene.seed} cloud={sky.cloud} stars={sky.stars} zone={zone} photo={photo} chrome={chrome} />
+      </div>
+      <div className="grain" />
+
+      <header ref={headerRef} className="absolute inset-x-5 top-5 z-20 flex items-center justify-between sm:inset-x-7 sm:top-6">
+        <button
+          type="button"
+          onClick={() => select("home")}
+          style={d(0.3)}
+          className="intro flex items-center gap-2 text-[14px] font-medium tracking-[-0.02em]"
+          aria-label="Aman Adhikari, back to the start"
+        >
+          <Glyph scene={scenes[0]} size={24} />
+          <span>{hero.name}</span>
+        </button>
+        <div className="flex items-center gap-2">
+          <a href={hero.resumeLink} {...external} style={d(0.38)} className={`intro ${pill}`}>
+            Resume
+          </a>
+          <button
+            type="button"
+            onClick={() => select(hello ? "home" : "hello")}
+            style={d(0.44)}
+            className={`intro ${pill}`}
+          >
+            {hello ? "Back to the sky" : "Say hello"}
+          </button>
+        </div>
+      </header>
+
+      {hello ? (
+        <>
+          <p className="card-in absolute left-5 top-[72px] z-10 max-w-[18rem] text-[13px] leading-[1.5] sm:bottom-7 sm:left-7 sm:top-auto">
+            <b className="font-medium">Say hello.</b> Find me on GitHub, LinkedIn or X, or read my
+            resume.
+          </p>
+          <ul className="card-in absolute right-5 top-[116px] z-10 grid w-[calc(100vw-40px)] grid-cols-2 gap-2 sm:bottom-7 sm:right-7 sm:top-auto sm:block sm:w-[250px] sm:space-y-2">
+            {[
+              ...hero.socials.map((s) => ({
+                name: s.label,
+                sub: handle(s.href),
+                href: s.href,
+                icon: `/icons/${s.label.toLowerCase()}.svg` as string | undefined,
+              })),
+              { name: "Resume", sub: "PDF on Google Drive", href: hero.resumeLink, icon: undefined },
+            ].map((c) => (
+              <li key={c.name}>
+                <a
+                  href={c.href}
+                  {...external}
+                  className="glass flex items-center gap-3 rounded-[16px] p-2.5 transition-colors hover:bg-current/10"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-current/10 text-[14px] font-medium">
+                    {c.icon ? (
+                      <Image src={c.icon} alt="" width={40} height={40} unoptimized className="size-[22px]" />
+                    ) : (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                        <path d="M14 3v5h5M9 13h6M9 17h6" />
+                      </svg>
+                    )}
+                  </span>
+                  <span className="min-w-0 text-[13px] leading-snug">
+                    <span className="block font-medium">{c.name}</span>
+                    <span className="block truncate text-[12px] opacity-80">{c.sub} ↗</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p ref={textRef as React.RefObject<HTMLParagraphElement>} className="intro absolute bottom-6 left-1/2 hidden -translate-x-1/2 text-center text-[12px] leading-snug sm:block" style={d(0.6)}>
+            <span className="mx-auto mb-1.5 block w-fit">
+              <Avatar size={28} />
+            </span>
+            <span className="block font-medium">{hero.name}</span>
+            <span className="block opacity-70">© {new Date().getFullYear()}</span>
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="index-scrim" aria-hidden="true" />
+          <div className="text-scrim" aria-hidden="true" />
+          <section
+            ref={textRef}
+            aria-label={scene.label}
+            aria-live="polite"
+            className="absolute inset-x-5 bottom-[88px] z-10 sm:inset-x-auto sm:bottom-7 sm:right-7 sm:w-[320px]"
+          >
+            <div key={scene.id} className="card-in">
+              <Copy scene={scene} />
+            </div>
+          </section>
+
+          {previewLink && !preview && (
+            <div className="pointer-events-none absolute inset-x-5 top-[64px] z-10 flex justify-center sm:inset-y-[76px] sm:bottom-7 sm:left-[356px] sm:right-[372px] sm:items-center">
+              <button
+                ref={previewRef}
+                key={scene.id}
+                type="button"
+                onClick={() => setPreview(true)}
+                className="card-in glass pointer-events-auto flex h-9 w-full max-w-[360px] items-center justify-center gap-2 rounded-full px-4 text-[12px] transition-colors hover:bg-current/10"
+              >
+                <Glyph scene={scene} size={16} />
+                Click here to preview
+              </button>
+            </div>
+          )}
+
+          {previewLink && preview && (
+            <div
+              className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 sm:p-10"
+              onClick={() => setPreview(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${scene.project?.title} preview`}
+            >
+              <div
+                ref={dialogRef}
+                className="card-in flex h-full w-full max-w-[1500px] flex-col overflow-hidden rounded-[16px] bg-white text-[#14171c] shadow-2xl [&_a:focus-visible]:outline-[#14171c] [&_button:focus-visible]:outline-[#14171c]"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={trapTab}
+              >
+                <div className="flex h-10 shrink-0 items-center gap-3 border-b border-black/10 bg-[#f3f4f6] px-4 text-[12px]">
+                  <Glyph scene={scene} size={16} />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {scene.project?.title}
+                    <span className="ml-2 font-normal opacity-60">{new URL(previewLink).host}</span>
+                  </span>
+                  <a
+                    href={previewLink}
+                    {...external}
+                    className="flex h-7 items-center gap-1 rounded-full px-3 transition-colors hover:bg-black/10"
+                  >
+                    Open in new tab ↗
+                  </a>
+                  <button
+                    ref={closeRef}
+                    type="button"
+                    onClick={() => setPreview(false)}
+                    aria-label="Close preview"
+                    className="flex size-7 items-center justify-center rounded-full transition-colors hover:bg-black/10"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </div>
+                {/* The site's own scrollbar can't be styled from here, so the frame is made a scrollbar
+                    wider than its window and the scrollbar is cropped off. Wheel, touch and keys still scroll. */}
+                <div className="relative min-h-0 flex-1 overflow-hidden bg-white">
+                  <iframe
+                    src={previewLink}
+                    title={`${scene.project?.title} preview`}
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    className="absolute left-0 top-0 block h-full border-0"
+                    style={{ width: `calc(100% + ${barWidth}px)` }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <nav
+            ref={navRef}
+            aria-label="Index"
+            className="no-scrollbar absolute bottom-7 left-7 z-20 hidden max-h-[calc(100vh-120px)] w-[300px] overflow-y-auto sm:block"
+          >
+            <ol className="text-[13px]">
+              {scenes
+                .map((s, i) => {
+                  const active = s.id === id;
+                  const newGroup = s.group && scenes[i - 1]?.group !== s.group;
+                  return (
+                    <Fragment key={s.id}>
+                      {newGroup && (
+                        <li aria-hidden="true" className="mb-1 mt-3 text-[11px] opacity-80">
+                          {s.group}
+                        </li>
+                      )}
+                      <li className="intro flex items-center gap-1" style={d(0.47 + i * 0.03)}>
+                        <button
+                          type="button"
+                          onClick={() => select(s.id)}
+                          aria-current={active ? "true" : undefined}
+                          className={`flex h-[26px] min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity duration-200 ${
+                            active ? "opacity-100" : "opacity-70 hover:opacity-95"
+                          }`}
+                        >
+                          <span
+                            className={`size-[4px] shrink-0 rounded-full bg-current transition-transform duration-300 ${
+                              active ? "scale-100" : "scale-0"
+                            }`}
+                          />
+                          <Glyph scene={s} />
+                          <span className="flex-1 tracking-[-0.01em]">{s.label}</span>
+                          <span className="text-[11px] opacity-80">{s.note}</span>
+                        </button>
+                        {s.kind === "hello" &&
+                          hero.socials
+                            .filter((x) => x.label === "Github" || x.label === "LinkedIn")
+                            .map((x) => (
+                              <a
+                                key={x.label}
+                                href={x.href}
+                                {...external}
+                                aria-label={x.label}
+                                title={x.label}
+                                className="flex size-[26px] shrink-0 items-center justify-center rounded-full opacity-75 transition hover:bg-current/10 hover:opacity-100"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="size-[14px] bg-current"
+                                  style={{
+                                    mask: `url(/icons/${x.label.toLowerCase()}.svg) center / contain no-repeat`,
+                                    WebkitMask: `url(/icons/${x.label.toLowerCase()}.svg) center / contain no-repeat`,
+                                  }}
+                                />
+                              </a>
+                            ))}
+                      </li>
+                    </Fragment>
+                  );
+                })}
+            </ol>
+          </nav>
+
+          {id === "home" && (
+            <p className="intro absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 text-[11px] opacity-80 sm:block" style={d(0.9)}>
+              Scroll, or use ↑ ↓
+            </p>
+          )}
+        </>
+      )}
+
+      <div
+        ref={chips}
+        className="no-scrollbar absolute inset-x-0 bottom-4 z-20 flex gap-2 overflow-x-auto px-5 sm:hidden"
+      >
+        {scenes.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => select(s.id)}
+            aria-current={s.id === id ? "true" : undefined}
+            className={`glass flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-[13px] transition-opacity ${
+              s.id === id ? "bg-current/15 opacity-100" : "opacity-75"
+            }`}
+          >
+            <Glyph scene={s} />
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
