@@ -96,9 +96,11 @@ button:focus-visible {
   height: var(--h);
   width: calc(var(--h) * 928 / 1232);
   margin-inline: auto;
+  /* --photo is set from Scene only once the photo could be needed, so it isn't downloaded on
+     every first load. */
   background:
     linear-gradient(rgb(5 8 14 / 0) 55%, rgb(5 8 14 / 0.6)),
-    url("/footer.jpg") 50% 50% / cover no-repeat, #050810;
+    var(--photo, none) 50% 50% / cover no-repeat, #050810;
   transition: transform 0.9s var(--ease-out-soft);
 }
 @media (max-width: 639px) {
@@ -179,6 +181,11 @@ button:focus-visible {
 .card-in {
   animation: card-in 0.4s var(--ease-out-soft) both;
 }
+/* The scene's text fades in on scene changes, but not on first load: text that starts invisible
+   isn't counted as painted, which held back Largest Contentful Paint by over a second. */
+[data-moved] .scene-in {
+  animation: card-in 0.4s var(--ease-out-soft) both;
+}
 .halftone-in {
   -webkit-mask-image: radial-gradient(circle, #000 var(--dot), transparent calc(var(--dot) + 0.6px));
   mask-image: radial-gradient(circle, #000 var(--dot), transparent calc(var(--dot) + 0.6px));
@@ -190,6 +197,7 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .intro,
   .card-in,
+  [data-moved] .scene-in,
   .halftone-in {
     animation: none;
   }

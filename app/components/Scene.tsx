@@ -55,7 +55,7 @@ function Glyph({ scene, size = 18 }: { scene: SceneData; size?: number }) {
         className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] ${scene.iconBg ? "p-[2px]" : ""}`}
         style={{ width: size, height: size, background: scene.iconBg }}
       >
-        <Image src={scene.icon} alt="" width={size * 2} height={size * 2} unoptimized className={`size-full ${scene.kind === "hello" ? "object-cover object-[50%_35%]" : "object-contain"}`} />
+        <Image src={scene.icon} alt="" width={size * 2} height={size * 2} unoptimized={scene.icon.endsWith(".svg")} className={`size-full ${scene.kind === "hello" ? "object-cover object-[50%_35%]" : "object-contain"}`} />
       </span>
     );
   }
@@ -82,6 +82,7 @@ function Copy({ scene }: { scene: SceneData }) {
           alt="A black cat in clouds, listening to music through earbuds"
           width={736}
           height={1308}
+          sizes="320px"
           className="hide-when-short mb-3 hidden aspect-square w-full rounded-[12px] object-cover object-[50%_44%] sm:block"
         />
         {/* Phones: a small thumbnail that the heading and text wrap around. */}
@@ -90,6 +91,7 @@ function Copy({ scene }: { scene: SceneData }) {
           alt="A black cat in clouds, listening to music through earbuds"
           width={128}
           height={128}
+          sizes="64px"
           className="float-left mr-3 mt-0.5 size-16 rounded-[10px] object-cover object-[50%_34%] sm:hidden"
         />
         <h2 className="text-[14px] font-medium tracking-[-0.01em]">I love building things with computers.</h2>
@@ -215,8 +217,13 @@ export default function Scene() {
 
   const sky = SKIES[scene.sky];
 
+  // False until the visitor first changes scene. Until then the scene card shows without its
+  // fade-in (so the text is painted on first load) and the footer photo isn't downloaded.
+  const [moved, setMoved] = useState(false);
+
   const select = (next: string) => {
     setId(next);
+    setMoved(true);
     setPreview(false);
     history.replaceState(null, "", location.pathname + location.search + (next === "home" ? "" : `#${next}`));
   };
@@ -372,12 +379,20 @@ export default function Scene() {
   const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
 
   return (
-    <div className="sky on-dots fixed inset-0 overflow-hidden" style={vars}>
+    <div className="sky on-dots fixed inset-0 overflow-hidden" style={vars} data-moved={moved || undefined}>
       <Sky spec={sky} zone={zone} />
       <div
         className="footer-photo"
         aria-hidden="true"
-        style={{ clipPath: photoClip, transform: hello ? "none" : "translateY(105%)" }}
+        style={
+          {
+            clipPath: photoClip,
+            transform: hello ? "none" : "translateY(105%)",
+            // Fetch the photo only once it could be needed: on "Say hello", or once the visitor starts
+            // moving between scenes (so it's ready by the time they get there).
+            "--photo": hello || moved ? 'url("/footer.jpg")' : "none",
+          } as CSSProperties
+        }
       />
 
       <div className="halftone-in absolute inset-0">
@@ -423,11 +438,11 @@ export default function Scene() {
 
       {hello ? (
         <>
-          <p className="card-in absolute left-5 top-[72px] z-10 max-w-[18rem] text-[13px] leading-[1.5] sm:bottom-7 sm:left-7 sm:top-auto">
+          <p className="scene-in absolute left-5 top-[72px] z-10 max-w-[18rem] text-[13px] leading-[1.5] sm:bottom-7 sm:left-7 sm:top-auto">
             <b className="font-medium">Say hello.</b> Find me on GitHub, LinkedIn or X, or read my
             resume.
           </p>
-          <ul className="card-in absolute right-5 top-[116px] z-10 grid w-[calc(100vw-40px)] grid-cols-2 gap-2 sm:bottom-7 sm:right-7 sm:top-auto sm:block sm:w-[250px] sm:space-y-2">
+          <ul className="scene-in absolute right-5 top-[116px] z-10 grid w-[calc(100vw-40px)] grid-cols-2 gap-2 sm:bottom-7 sm:right-7 sm:top-auto sm:block sm:w-[250px] sm:space-y-2">
             {[
               ...hero.socials.map((s) => ({
                 name: s.label,
@@ -479,7 +494,7 @@ export default function Scene() {
             aria-live="polite"
             className="absolute inset-x-5 bottom-[88px] z-10 sm:inset-x-auto sm:bottom-7 sm:right-7 sm:w-[320px]"
           >
-            <div key={scene.id} className="card-in">
+            <div key={scene.id} className="scene-in">
               <Copy scene={scene} />
             </div>
           </section>
