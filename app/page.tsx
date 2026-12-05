@@ -1,13 +1,13 @@
 import Scene from "./components/Scene";
 import { hero, projects, roles, skills } from "./content";
 
-// The visible page is an interactive scene. This plain-text copy is for search engines,
-// reader modes and anything that doesn't run scripts, so it stays hidden from assistive tech
-// (the scene's card carries the same content for screen readers).
+// The visible page is an interactive scene. This visually hidden plain-text copy is for search
+// engines, reader modes, anything that doesn't run scripts, and screen readers: it carries the
+// page's h1 and every project and role, where the scene only shows one at a time.
 export default function Home() {
   return (
     <main>
-      <div className="sr-only" aria-hidden="true">
+      <div className="sr-only">
         <h1>
           {hero.name}, {hero.role.toLowerCase()} in {hero.location}
         </h1>

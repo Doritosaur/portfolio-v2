@@ -71,7 +71,7 @@ export const skills: SkillGroup[] = [
   },
   {
     category: "Frontend",
-    items: ["React", "Next.js", "Redux", "D3.js", "Tailwind CSS", "Shadcn", "HTML5/CSS3"],
+    items: ["Next.js", "React", "Redux", "D3.js", "Tailwind CSS", "Shadcn", "HTML5/CSS3"],
   },
   {
     category: "Backend",
@@ -83,6 +83,13 @@ export const skills: SkillGroup[] = [
   },
 ];
 
+// Every skill as one list, core stack first. Used where skills show as a single row (the phone chips).
+const PRIORITY = ["JavaScript (ES6+)", "TypeScript", "Next.js", "React"];
+const allSkills = skills.flatMap((g) => g.items);
+export const skillsByPriority: string[] = [
+  ...new Set([...PRIORITY.filter((s) => allSkills.includes(s)), ...allSkills]),
+];
+
 export const projects: Project[] = [
   {
     id: "cairn",
@@ -90,7 +97,7 @@ export const projects: Project[] = [
     description: "A local-first desktop workspace for your projects",
     longDescription:
       "A desktop workspace where the tasks, notes and decisions for each project live in one file on your machine. Its assistant only suggests; nothing changes until you accept.",
-    tags: ["Tauri", "Rust", "Local-first"],
+    tags: ["Tauri", "Rust", "Ollama"],
     link: "https://cairn-landing.vercel.app/",
   },
   {
@@ -108,7 +115,7 @@ export const projects: Project[] = [
     description: "Real-time prediction market monitor on a world map",
     longDescription:
       "A live map of Polymarket activity. It surfaces whale trades, volume spikes and regional surges as they happen, and can send alerts to Discord.",
-    tags: [],
+    tags: ["deck.gl", "WebSockets", "Redis"],
     link: "https://meridian-silk-nu.vercel.app/",
   },
   {
@@ -125,8 +132,8 @@ export const projects: Project[] = [
     title: "Lumina",
     description: "Landing page for an AI documentation platform",
     longDescription:
-      "A marketing site for Lumina, an AI-powered documentation platform that keeps docs in sync with your codebase. Built with React, TypeScript and Tailwind, with Lottie animations.",
-    tags: [],
+      "A marketing site for Lumina, an AI-powered documentation platform that keeps docs in sync with your codebase. Built with React, TypeScript and Tailwind, animated with Framer Motion and Lottie.",
+    tags: ["React", "Framer Motion", "Lottie"],
     link: "https://landing-001-smoky.vercel.app/",
   },
 ];

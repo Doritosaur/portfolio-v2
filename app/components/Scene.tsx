@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
-import { hero, skills } from "../content";
+import { hero, skills, skillsByPriority } from "../content";
 import { buildScenes, type Scene as SceneData } from "../scenes";
 import Halftone from "./Halftone";
 import Sky from "./Sky";
@@ -82,7 +82,15 @@ function Copy({ scene }: { scene: SceneData }) {
           alt="A black cat in clouds, listening to music through earbuds"
           width={736}
           height={1308}
-          className="hide-short mb-3 aspect-[4/3] max-h-[26vh] w-full rounded-[12px] object-cover object-[50%_34%] sm:aspect-square sm:max-h-none sm:object-[50%_44%]"
+          className="hide-when-short mb-3 hidden aspect-square w-full rounded-[12px] object-cover object-[50%_44%] sm:block"
+        />
+        {/* Phones: a small thumbnail that the heading and text wrap around. */}
+        <Image
+          src="/about.jpg"
+          alt="A black cat in clouds, listening to music through earbuds"
+          width={128}
+          height={128}
+          className="float-left mr-3 mt-0.5 size-16 rounded-[10px] object-cover object-[50%_34%] sm:hidden"
         />
         <h2 className="text-[14px] font-medium tracking-[-0.01em]">I love building things with computers.</h2>
         <p className="mt-2 text-[14px] leading-[1.55] opacity-90">
@@ -90,7 +98,20 @@ function Copy({ scene }: { scene: SceneData }) {
           backend to the interface, and I like turning ideas into something real, from the systems
           behind an application to the details that make a product feel right.
         </p>
-        <div className="hide-short mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-current/25 pt-3">
+        {/* Phones: every skill in one sideways-scrolling row. Swipes here scroll it, not the scene. */}
+        <ul
+          data-swipe-ignore
+          aria-label="Skills"
+          tabIndex={0}
+          className="hide-when-short fade-x no-scrollbar -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 clear-both sm:hidden"
+        >
+          {skillsByPriority.map((item) => (
+            <li key={item} className="shrink-0 rounded-full border border-current/25 px-2.5 py-1 text-[11px] leading-none">
+              {item}
+            </li>
+          ))}
+        </ul>
+        <div className="hide-when-short mt-4 hidden grid-cols-2 gap-x-5 gap-y-3 border-t border-current/25 pt-3 sm:grid">
           {skills.map((g) => (
             <div key={g.category}>
               <h3 className="text-[12px] font-medium">{g.category}</h3>
@@ -157,15 +178,15 @@ export default function Scene() {
   const previewRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  // Move focus into the modal when it opens and give it back to where it came from on close.
+  // Focus moves into the modal when it opens. The "Click here to preview" button is unmounted while
+  // the modal is open, so on close focus goes to the freshly rendered button, after React renders it.
   useEffect(() => {
-    if (!preview) return;
-    const before = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    return () => {
-      requestAnimationFrame(() => (before?.isConnected ? before : previewRef.current)?.focus());
-    };
+    if (preview) closeRef.current?.focus();
   }, [preview]);
+  const closePreview = () => {
+    setPreview(false);
+    requestAnimationFrame(() => previewRef.current?.focus());
+  };
   const trapTab = (e: React.KeyboardEvent) => {
     if (e.key !== "Tab") return;
     const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>("a[href],button,iframe") ?? []);
@@ -180,20 +201,24 @@ export default function Scene() {
       first.focus();
     }
   };
-  const [barWidth, setBarWidth] = useState(0);
-  useEffect(() => {
+  // Measured once on the client. Only the preview modal uses it, and that never renders on the
+  // server, so the server's 0 can't cause a hydration mismatch.
+  const [barWidth] = useState(() => {
+    if (typeof document === "undefined") return 0;
     const probe = document.createElement("div");
     probe.style.cssText = "position:absolute;visibility:hidden;width:100px;height:100px;overflow:scroll";
     document.body.appendChild(probe);
-    setBarWidth(probe.offsetWidth - probe.clientWidth);
+    const w = probe.offsetWidth - probe.clientWidth;
     probe.remove();
-  }, []);
+    return w;
+  });
 
   const sky = SKIES[scene.sky];
 
   const select = (next: string) => {
     setId(next);
-    history.replaceState(null, "", next === "home" ? location.pathname : `#${next}`);
+    setPreview(false);
+    history.replaceState(null, "", location.pathname + location.search + (next === "home" ? "" : `#${next}`));
   };
   const step = (by: number) => select(scenes[(index + by + scenes.length) % scenes.length].id);
 
@@ -202,6 +227,7 @@ export default function Scene() {
     const read = () => {
       const h = location.hash.slice(1);
       setId(scenes.some((s) => s.id === h) ? h : "home");
+      setPreview(false);
     };
     read();
     window.addEventListener("hashchange", read);
@@ -209,12 +235,13 @@ export default function Scene() {
   }, []);
 
   // Arrow keys, wheel and swipe all move through the index.
-  const wheel = useRef({ acc: 0, until: 0 });
-  const touch = useRef<[number, number] | null>(null);
+  const wheel = useRef({ acc: 0, until: 0, last: 0 });
+  // Where a touch started, and whether it started on a sideways-scrolling row.
+  const touch = useRef<{ x: number; y: number; row: boolean } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (preview) {
-        if (e.key === "Escape") setPreview(false);
+        if (e.key === "Escape") closePreview();
         return;
       }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -225,9 +252,20 @@ export default function Scene() {
     };
     const onWheel = (e: WheelEvent) => {
       if (preview) return;
+      // Let a scrollable list (the index on short windows) scroll instead of changing the scene.
+      const list = (e.target as Element | null)?.closest?.("nav, [data-swipe-ignore]");
+      if (list && list.scrollHeight > list.clientHeight + 1) return;
       const w = wheel.current;
       const now = performance.now();
-      if (now < w.until) return;
+      const gap = now - w.last;
+      w.last = now;
+      // One gesture moves one scene: while events keep arriving (trackpad inertia), stay locked
+      // until they stop for a moment; a pause also clears any small leftover scroll.
+      if (now < w.until) {
+        w.until = now + 300;
+        return;
+      }
+      if (gap > 250) w.acc = 0;
       w.acc += e.deltaY;
       if (Math.abs(w.acc) < 60) return;
       step(w.acc > 0 ? 1 : -1);
@@ -235,16 +273,20 @@ export default function Scene() {
       w.until = now + 650;
     };
     const onStart = (e: TouchEvent) => {
-      touch.current = [e.touches[0].clientX, e.touches[0].clientY];
+      const row = !!(e.target as Element | null)?.closest?.("[data-swipe-ignore]");
+      touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, row };
     };
     const onEnd = (e: TouchEvent) => {
       if (preview) return;
       const t0 = touch.current;
       touch.current = null;
       if (!t0) return;
-      const dx = e.changedTouches[0].clientX - t0[0];
-      const dy = e.changedTouches[0].clientY - t0[1];
-      const d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+      const dx = e.changedTouches[0].clientX - t0.x;
+      const dy = e.changedTouches[0].clientY - t0.y;
+      const sideways = Math.abs(dx) > Math.abs(dy);
+      // Sideways-scrolling rows (skill chips, the scene strip) keep their sideways swipes.
+      if (sideways && t0.row) return;
+      const d = sideways ? dx : dy;
       if (Math.abs(d) > 50) step(d < 0 ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
@@ -343,6 +385,9 @@ export default function Scene() {
       </div>
       <div className="grain" />
 
+      {/* Everything behind the preview modal is inert while it is open, so focus can't wander
+          behind the overlay. */}
+      <div className="contents" inert={preview}>
       <header ref={headerRef} className="absolute inset-x-5 top-5 z-20 flex items-center justify-between sm:inset-x-7 sm:top-6">
         <button
           type="button"
@@ -454,60 +499,6 @@ export default function Scene() {
             </div>
           )}
 
-          {previewLink && preview && (
-            <div
-              className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 sm:p-10"
-              onClick={() => setPreview(false)}
-              role="dialog"
-              aria-modal="true"
-              aria-label={`${scene.project?.title} preview`}
-            >
-              <div
-                ref={dialogRef}
-                className="card-in flex h-full w-full max-w-[1500px] flex-col overflow-hidden rounded-[16px] bg-white text-[#14171c] shadow-2xl [&_a:focus-visible]:outline-[#14171c] [&_button:focus-visible]:outline-[#14171c]"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={trapTab}
-              >
-                <div className="flex h-10 shrink-0 items-center gap-3 border-b border-black/10 bg-[#f3f4f6] px-4 text-[12px]">
-                  <Glyph scene={scene} size={16} />
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {scene.project?.title}
-                    <span className="ml-2 font-normal opacity-60">{new URL(previewLink).host}</span>
-                  </span>
-                  <a
-                    href={previewLink}
-                    {...external}
-                    className="flex h-7 items-center gap-1 rounded-full px-3 transition-colors hover:bg-black/10"
-                  >
-                    Open in new tab ↗
-                  </a>
-                  <button
-                    ref={closeRef}
-                    type="button"
-                    onClick={() => setPreview(false)}
-                    aria-label="Close preview"
-                    className="flex size-7 items-center justify-center rounded-full transition-colors hover:bg-black/10"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                      <path d="M6 6l12 12M18 6 6 18" />
-                    </svg>
-                  </button>
-                </div>
-                {/* The site's own scrollbar can't be styled from here, so the frame is made a scrollbar
-                    wider than its window and the scrollbar is cropped off. Wheel, touch and keys still scroll. */}
-                <div className="relative min-h-0 flex-1 overflow-hidden bg-white">
-                  <iframe
-                    src={previewLink}
-                    title={`${scene.project?.title} preview`}
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                    className="absolute left-0 top-0 block h-full border-0"
-                    style={{ width: `calc(100% + ${barWidth}px)` }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
           <nav
             ref={navRef}
             aria-label="Index"
@@ -591,6 +582,7 @@ export default function Scene() {
 
       <div
         ref={chips}
+        data-swipe-ignore
         className="no-scrollbar absolute inset-x-0 bottom-4 z-20 flex gap-2 overflow-x-auto px-5 sm:hidden"
       >
         {scenes.map((s) => (
@@ -608,6 +600,67 @@ export default function Scene() {
           </button>
         ))}
       </div>
+      </div>
+
+          {previewLink && preview && (
+            <div
+              className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 sm:p-10"
+              onClick={closePreview}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${scene.project?.title} preview`}
+            >
+              <div
+                ref={dialogRef}
+                className="card-in flex h-full w-full max-w-[1500px] flex-col overflow-hidden rounded-[16px] bg-white text-[#14171c] shadow-2xl [&_a:focus-visible]:outline-[#14171c] [&_button:focus-visible]:outline-[#14171c]"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={trapTab}
+              >
+                <div className="flex h-10 shrink-0 items-center gap-3 border-b border-black/10 bg-[#f3f4f6] px-4 text-[12px]">
+                  <Glyph scene={scene} size={16} />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {scene.project?.title}
+                    <span className="ml-2 font-normal opacity-60">{new URL(previewLink).host}</span>
+                  </span>
+                  <a
+                    href={previewLink}
+                    {...external}
+                    className="flex h-7 items-center gap-1 rounded-full px-3 transition-colors hover:bg-black/10"
+                  >
+                    Open in new tab ↗
+                  </a>
+                  <button
+                    ref={closeRef}
+                    type="button"
+                    onClick={closePreview}
+                    aria-label="Close preview"
+                    className="flex size-7 items-center justify-center rounded-full transition-colors hover:bg-black/10"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </div>
+                {/* The site's own scrollbar can't be styled from here, so the frame is made a scrollbar
+                    wider than its window and the scrollbar is cropped off. Wheel, touch and keys still scroll. */}
+                <div className="relative min-h-0 flex-1 overflow-hidden bg-white">
+                  <iframe
+                    src={previewLink}
+                    title={`${scene.project?.title} preview`}
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    className="absolute left-0 top-0 block h-full border-0"
+                    style={{ width: `calc(100% + ${barWidth}px)` }}
+                  />
+                </div>
+                <span
+                  tabIndex={0}
+                  aria-hidden="true"
+                  className="sr-only"
+                  onFocus={() => dialogRef.current?.querySelector<HTMLElement>("a[href],button")?.focus()}
+                />
+              </div>
+            </div>
+          )}
     </div>
   );
 }
