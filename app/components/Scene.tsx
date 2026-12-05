@@ -348,13 +348,13 @@ export default function Scene() {
           type="button"
           onClick={() => select("home")}
           style={d(0.3)}
-          className="intro flex items-center gap-2 text-[14px] font-medium tracking-[-0.02em]"
+          className="intro flex min-w-0 items-center gap-2 text-[14px] font-medium tracking-[-0.02em]"
           aria-label="Aman Adhikari, back to the start"
         >
           <Glyph scene={scenes[0]} size={24} />
-          <span className="max-[359px]:hidden">{hero.name}</span>
+          <span className="truncate max-[359px]:hidden">{hero.name}</span>
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <a href={hero.resumeLink} {...external} style={d(0.38)} className={`intro ${pill}`}>
             Resume
           </a>
@@ -364,7 +364,14 @@ export default function Scene() {
             style={d(0.44)}
             className={`intro ${pill}`}
           >
-            {hello ? "Back to the sky" : "Say hello"}
+            {hello ? (
+              <>
+                <span className="sm:hidden" aria-hidden="true">← Back</span>
+                <span className="max-sm:sr-only">Back to the sky</span>
+              </>
+            ) : (
+              "Say hello"
+            )}
           </button>
         </div>
       </header>

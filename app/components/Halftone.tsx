@@ -25,7 +25,7 @@ interface Cloud {
   puffs: { dx: number; r: number; up: number }[];
 }
 
-const SPRITE = 64; // sprite is SPRITE x SPRITE dots
+const SPRITE = 72; // sprite is SPRITE x SPRITE dots
 const BREAKPOINT = 720;
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -66,14 +66,20 @@ const CLOUDS: Cloud[] = CLOUD_SPECS.map(([x, y, w], c) => {
   return { x, y, w, speed: 2.5 + rnd(c * 5 + 2) * 4, puffs: [...row, ...crown] };
 });
 
-// A folded paper plane seen from above and slightly to the side. Nose points right.
-// Each facet has its own brightness, which becomes the dot size.
-const FACETS: { pts: [number, number][]; lum: number }[] = [
-  { pts: [[26, -2], [-24, -15], [-8, 2]], lum: 1 }, // upper wing, catches the light
-  { pts: [[26, -2], [-8, 2], [-22, 14]], lum: 0.5 }, // lower wing, in shade
-  { pts: [[-8, 2], [-22, 14], [-14, 7]], lum: 0.78 }, // keel fold
-  { pts: [[26, -2], [-24, -15], [-18, -8]], lum: 0.72 }, // wing edge
+// A B-2 flying wing seen from above, nose up. The planform is drawn with x across the span
+// (half-span = 1) and y back from the nose, then turned into sprite units with the nose pointing
+// right; the renderer rotates it nose-up. The sawtooth trailing edge is what makes it read as a B-2.
+const SPAN = 29;
+const toSprite = (pts: [number, number][]): [number, number][] =>
+  pts.map(([x, y]) => [-(y - 0.42) * SPAN, x * SPAN]);
+const HALF: [number, number][] = [
+  [0, 0], [1, 0.65], [0.97, 0.71], [0.66, 0.53], [0.46, 0.7], [0.26, 0.56], [0, 0.82],
 ];
+const WING_R = toSprite(HALF);
+const WING_L = toSprite(HALF.map(([x, y]) => [-x, y]));
+const RIDGE = toSprite([[0, 0.03], [0.12, 0.2], [0.13, 0.5], [0, 0.66], [-0.13, 0.5], [-0.12, 0.2]]);
+const COCKPIT = toSprite([[0, 0.08], [0.05, 0.13], [0, 0.16], [-0.05, 0.13]]);
+const MAX_BANK = 0.3; // radians; more than this and the wingtips leave the sprite
 
 export default function Halftone(props: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -109,8 +115,9 @@ export default function Halftone(props: Props) {
       p: rnd(i * 7) * 6.28,
     }));
 
-    // plane state: heading, offset, and a one-off roll when the scene changes
-    const plane = { ang: -0.2, dx: 0, dy: 0, enter: reduced ? 0 : 1, kick: 0, seed: live.current.seed };
+    // bomber state: bank angle, offset from its resting spot (in sprite cells), the entry climb,
+    // and a short climb-and-turn when the scene changes
+    const plane = { bank: 0, dx: 0, dy: 0, enter: reduced ? 0 : 1, kick: 0, seed: live.current.seed };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -200,12 +207,33 @@ export default function Halftone(props: Props) {
         }
       }
 
-      // Clouds never touch the plane: keep a clear zone that follows it, thinning out at the edge.
+      // ---- the bomber's flight: each scene gives it a resting spot; it glides there, banking
+      // into the turn, with a brief climb as it sets off ----
+      if (seed !== plane.seed) {
+        plane.seed = seed;
+        if (!reduced) plane.kick = 1;
+      }
+      const dxT = (rnd(seed * 3.3) - 0.5) * 20;
+      const dyT = (rnd(seed * 5.1) - 0.5) * 8;
+      const glide = reduced ? 1 : 1 - Math.exp(-1.6 * dt); // a heavy aircraft: slow to settle
+      const vx = (dxT - plane.dx) * 1.6; // cells per second, sideways
+      plane.dx += (dxT - plane.dx) * glide;
+      plane.dy += (dyT - plane.dy) * glide;
+      const bankT = Math.max(-MAX_BANK, Math.min(MAX_BANK, vx * 0.05));
+      plane.bank += (bankT - plane.bank) * (reduced ? 1 : ease);
+      plane.enter = Math.max(0, plane.enter - dt / 1.8);
+      plane.kick = Math.max(0, plane.kick - dt / 1.4);
+      const climb = Math.sin((1 - plane.kick) * Math.PI) * (plane.kick > 0 ? 6 : 0);
+      const bob = Math.sin(t * 1.1) * 1.6;
+      const sway = Math.sin(t * 0.5) * 0.04;
+      const bank = Math.max(-MAX_BANK, Math.min(MAX_BANK, plane.bank + sway));
+
+      // Clouds never touch the bomber: keep a clear zone that follows it, thinning out at the edge.
       const sc = small ? 3.4 : 4;
-      const fly = Math.pow(plane.enter, 2.2);
-      const pcx = W / 2 + (plane.dx - fly * 46) * sc;
-      const pcy = H * (0.42 - lift) + (plane.dy + Math.sin(t * 1.1) * 1.6 + fly * 30) * sc;
-      const pr = 28 * sc + 22;
+      const fly = Math.pow(plane.enter, 2.2); // rises in from below on first load
+      const pcx = W / 2 + plane.dx * sc;
+      const pcy = H * (0.42 - lift) + (plane.dy - climb + bob + fly * 60) * sc;
+      const pr = 31 * sc + 22;
       const fade = cell * 9;
 
       const rects: { left: number; top: number; right: number; bottom: number; m: number }[] = [];
@@ -244,51 +272,40 @@ export default function Halftone(props: Props) {
       }
       ctx.fill();
 
-      // ---- sprite: the plane, drawn small and re-screened into dots ----
-      if (seed !== plane.seed) {
-        plane.seed = seed;
-        if (!reduced) plane.kick = 1;
-      }
-      const angT = -0.42 + rnd(seed * 7.7) * 0.7 + (small ? 0 : 0.0);
-      const dxT = (rnd(seed * 3.3) - 0.5) * 8;
-      const dyT = (rnd(seed * 5.1) - 0.5) * 7;
-      plane.ang += (angT - plane.ang) * ease;
-      plane.dx += (dxT - plane.dx) * ease;
-      plane.dy += (dyT - plane.dy) * ease;
-      plane.enter = Math.max(0, plane.enter - dt / 1.6);
-      plane.kick = Math.max(0, plane.kick - dt / 0.9);
-
-      // `fly` eases the entry from the lower left
-      const bob = Math.sin(t * 1.1) * 1.6;
-      const sway = Math.sin(t * 0.8) * 0.05;
-      const roll = Math.cos((1 - plane.kick) * Math.PI * 2); // 1 -> -1 -> 1 flips the plane over
+      // ---- sprite: the bomber, drawn small and re-screened into dots ----
+      // Light falls on the lowered wing as it banks; each part fades a little toward the tail.
+      const lumR = Math.max(0.3, Math.min(1, 0.83 + 0.55 * bank));
+      const lumL = Math.max(0.3, Math.min(1, 0.83 - 0.55 * bank));
+      const shape = (pts: [number, number][], nose: number, tail: number) => {
+        const g = octx.createLinearGradient(12, 0, -12, 0);
+        const a = Math.round(255 * nose);
+        const b = Math.round(255 * Math.max(0, tail));
+        g.addColorStop(0, `rgb(${a},${a},${a})`);
+        g.addColorStop(1, `rgb(${b},${b},${b})`);
+        octx.fillStyle = g;
+        octx.beginPath();
+        octx.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) octx.lineTo(pts[k][0], pts[k][1]);
+        octx.closePath();
+        octx.fill();
+      };
 
       octx.fillStyle = "#000";
       octx.fillRect(0, 0, SPRITE, SPRITE);
       octx.filter = "blur(0.6px)";
       octx.save();
-      octx.translate(
-        SPRITE / 2 + plane.dx - fly * 46,
-        SPRITE / 2 + plane.dy + bob + fly * 30,
-      );
-      octx.rotate(plane.ang + sway);
-      octx.scale(1, plane.kick > 0 ? roll : 1);
-      for (const f of FACETS) {
-        const v = Math.round(255 * f.lum);
-        octx.fillStyle = `rgb(${v},${v},${v})`;
-        octx.beginPath();
-        octx.moveTo(f.pts[0][0], f.pts[0][1]);
-        octx.lineTo(f.pts[1][0], f.pts[1][1]);
-        octx.lineTo(f.pts[2][0], f.pts[2][1]);
-        octx.closePath();
-        octx.fill();
-      }
+      octx.translate(SPRITE / 2, SPRITE / 2);
+      octx.rotate(-Math.PI / 2 + bank);
+      shape(WING_R, lumR, lumR - 0.2);
+      shape(WING_L, lumL, lumL - 0.2);
+      shape(RIDGE, 1, 0.9);
+      shape(COCKPIT, 0.1, 0.1);
       octx.restore();
       octx.filter = "none";
 
       const px = octx.getImageData(0, 0, SPRITE, SPRITE).data;
-      const ox = W / 2 - (SPRITE * sc) / 2;
-      const oy = H * (0.42 - lift) - (SPRITE * sc) / 2;
+      const ox = pcx - (SPRITE * sc) / 2;
+      const oy = pcy - (SPRITE * sc) / 2;
       ctx.fillStyle = `rgba(${tint},0.92)`;
       ctx.beginPath();
       for (let y = 0; y < SPRITE; y++) {
