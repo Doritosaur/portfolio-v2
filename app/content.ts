@@ -39,7 +39,7 @@ export const roles: Role[] = [
     role: "Full Stack Engineer",
     company: "SuperLaw",
     summary:
-      "At SuperLaw I work across the stack, from the chat and document-review interfaces lawyers use, with AI-assisted case research, to the backend services behind file conversion, translation and AI document processing.",
+      "I work across the whole stack at SuperLaw. I build the chat and document-review interfaces lawyers use, including AI-assisted case research, and the backend services behind file conversion, translation and AI document processing.",
   },
   {
     period: "Oct 2022 – Dec 2024",
@@ -53,7 +53,7 @@ export const roles: Role[] = [
     role: "Software Engineer / Frontend Engineer",
     company: "Ascendeum",
     summary:
-      "Worked on the frontend for ad analytics, creating an interactive charting library and the ad tracking and budget tools that more than 50 client accounts relied on.",
+      "Built the frontend for ad analytics: an interactive charting library, plus the ad tracking and budget tools that more than 50 client accounts relied on.",
   },
   {
     period: "Aug 2020 – Mar 2022",
