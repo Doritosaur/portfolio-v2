@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { hero, skills, skillsByPriority } from "../content";
-import { buildScenes, type Scene as SceneData } from "../scenes";
+import { buildScenes, tenure, type Scene as SceneData } from "../scenes";
 import { play, setSound, soundOn, subscribe } from "../sound";
 import Halftone from "./Halftone";
 import Sky from "./Sky";
@@ -66,8 +66,15 @@ function Glyph({ scene, size = 18 }: { scene: SceneData; size?: number }) {
   if (scene.icon) {
     return (
       <span
-        className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] ${scene.iconBg ? "p-[2px]" : ""}`}
-        style={{ width: size, height: size, background: scene.iconBg }}
+        className="flex shrink-0 items-center justify-center overflow-hidden"
+        // Corners and inset grow with the tile, so the 40px tile on a role card matches the 18px ones.
+        style={{
+          width: size,
+          height: size,
+          background: scene.iconBg,
+          borderRadius: Math.max(5, Math.round(size * 0.26)),
+          padding: scene.iconBg ? Math.max(2, Math.round(size * 0.1)) : 0,
+        }}
       >
         <Image src={scene.icon} alt="" width={size * 2} height={size * 2} unoptimized={scene.icon.endsWith(".svg")} className={`size-full ${scene.kind === "hello" ? "object-cover object-[50%_35%]" : "object-contain"}`} />
       </span>
@@ -171,14 +178,20 @@ function Copy({ scene }: { scene: SceneData }) {
 
   if (role) {
     return (
-      <>
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-[14px] font-medium tracking-[-0.01em]">{role.company}</h2>
-          <span className="text-[12px] opacity-75">{role.role}</span>
+      <div className="glass rounded-[20px] p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          <Glyph scene={scene} size={40} />
+          <div className="min-w-0">
+            <h2 className="text-[14px] font-medium tracking-[-0.01em]">{role.company}</h2>
+            <p className="text-[12px] opacity-75">{role.role}</p>
+          </div>
         </div>
-        <p className="mt-2 text-[14px] leading-[1.55] opacity-90">{role.summary}</p>
-        <p className="mt-2 text-[12px] opacity-75">{role.period}</p>
-      </>
+        <p className="mt-3 text-[14px] leading-[1.55] opacity-90">{role.summary}</p>
+        <p className="mt-3 flex justify-between gap-4 border-t border-current/25 pt-3 text-[12px]">
+          <span>{role.period}</span>
+          <span className="opacity-75">{tenure(role.period, new Date())}</span>
+        </p>
+      </div>
     );
   }
 

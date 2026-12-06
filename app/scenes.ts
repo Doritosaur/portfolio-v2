@@ -64,6 +64,31 @@ function years(period: string): string {
   return a === b ? a : `${a}–${b.slice(2)}`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Mar 2022" -> months since year 0; "Now" -> this month. */
+function month(s: string, now: Date): number {
+  const [m, y] = s.trim().split(/\s+/);
+  if (!y) return now.getFullYear() * 12 + now.getMonth();
+  return Number(y) * 12 + MONTHS.indexOf(m.slice(0, 3));
+}
+
+/** A role's first and last month, both counted in, as months since year 0. */
+function roleSpan(period: string, now: Date): [number, number] {
+  const [from, to = "Now"] = period.split("–");
+  return [month(from, now), month(to, now)];
+}
+
+/** "Oct 2022 – Dec 2024" -> "2 years, 3 months", counting both end months, as LinkedIn does. */
+export function tenure(period: string, now: Date): string {
+  const [a, b] = roleSpan(period, now);
+  const total = b - a + 1;
+  const y = Math.floor(total / 12);
+  const m = total % 12;
+  const part = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  return [y && part(y, "year"), m && part(m, "month")].filter(Boolean).join(", ");
+}
+
 export function buildScenes(): Scene[] {
   return [
     {
