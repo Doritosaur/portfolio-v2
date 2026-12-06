@@ -27,7 +27,7 @@ export const hero = {
   resumeLink:
     "https://drive.google.com/file/d/1w_O0wZNQdFeoiy1AHgOerab_VnNFTaXR/view?usp=sharing",
   socials: [
-    { label: "Github", href: "https://github.com/Doritosaur" },
+    { label: "GitHub", href: "https://github.com/Doritosaur" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/amanadhikari31" },
     { label: "X", href: "https://x.com/amanneox" },
   ],
@@ -132,7 +132,7 @@ export const projects: Project[] = [
     title: "Lumina",
     description: "Landing page for an AI documentation platform",
     longDescription:
-      "A marketing site for Lumina, an AI-powered documentation platform that keeps docs in sync with your codebase. Built with React, TypeScript and Tailwind, animated with Framer Motion and Lottie.",
+      "A marketing site for Lumina, an AI-powered documentation platform that keeps docs in sync with your codebase.",
     tags: ["React", "Framer Motion", "Lottie"],
     link: "https://landing-001-smoky.vercel.app/",
   },

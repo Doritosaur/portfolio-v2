@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { hero, skills, skillsByPriority } from "../content";
 import { buildScenes, type Scene as SceneData } from "../scenes";
+import { play, setSound, soundOn, subscribe } from "../sound";
 import Halftone from "./Halftone";
 import Sky from "./Sky";
 import { SKIES } from "../skies";
@@ -29,6 +30,19 @@ const photoClip = (() => {
   pts.push("100% 100%");
   return `polygon(${pts.join(", ")})`;
 })();
+
+// A borderless round icon button: the phone row of links and the sound toggle under the header.
+const bareIcon =
+  "flex size-8 items-center justify-center rounded-full opacity-80 transition hover:bg-current/10 hover:opacity-100";
+
+// GitHub and LinkedIn: the two profiles linked outside the Say hello scene.
+const profiles = hero.socials.filter((x) => x.label === "GitHub" || x.label === "LinkedIn");
+
+/** A social mark painted in the current text colour, so it follows each sky's ink. */
+function InkIcon({ label }: { label: string }) {
+  const mask = `url(/icons/${label.toLowerCase()}.svg) center / contain no-repeat`;
+  return <span aria-hidden="true" className="size-[14px] bg-current" style={{ mask, WebkitMask: mask }} />;
+}
 
 function handle(url: string) {
   return new URL(url).pathname.split("/").filter(Boolean).pop() ?? "";
@@ -83,6 +97,9 @@ function Copy({ scene }: { scene: SceneData }) {
           width={736}
           height={1308}
           sizes="320px"
+          // The largest thing painted on desktop first load: fetch it straight away, not after layout.
+          loading="eager"
+          fetchPriority="high"
           className="hide-when-short mb-3 hidden aspect-square w-full rounded-[12px] object-cover object-[50%_44%] sm:block"
         />
         {/* Phones: a small thumbnail that the heading and text wrap around. */}
@@ -97,8 +114,8 @@ function Copy({ scene }: { scene: SceneData }) {
         <h2 className="text-[14px] font-medium tracking-[-0.01em]">I love building things with computers.</h2>
         <p className="mt-2 text-[14px] leading-[1.55] opacity-90">
           I’m Aman, a full stack engineer in Bengaluru. I build products end to end, from the
-          backend to the interface, and I like turning ideas into something real, from the systems
-          behind an application to the details that make a product feel right.
+          backend to the interface, and I like turning ideas into something real: the systems behind
+          an application and the details that make it feel right.
         </p>
         {/* Phones: every skill in one sideways-scrolling row. Swipes here scroll it, not the scene. */}
         <ul
@@ -168,6 +185,37 @@ function Copy({ scene }: { scene: SceneData }) {
   return null;
 }
 
+// Turns interface sounds on and off. In the header on desktop; on phones the header has no room for it
+// without cutting off the name, so it sits in the row of icons just below.
+function SoundToggle({ on, className, style }: { on: boolean; className: string; style?: CSSProperties }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setSound(!on);
+        if (!on) play("tick");
+      }}
+      style={style}
+      className={className}
+      aria-label="Sound"
+      aria-pressed={on}
+      title={on ? "Sound on" : "Sound off"}
+    >
+      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none" />
+        {on ? (
+          <>
+            <path d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+            <path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8" />
+          </>
+        ) : (
+          <path d="M16 9.5l5 5M21 9.5l-5 5" />
+        )}
+      </svg>
+    </button>
+  );
+}
+
 export default function Scene() {
   const [id, setId] = useState("home");
   const index = Math.max(0, scenes.findIndex((s) => s.id === id));
@@ -186,6 +234,7 @@ export default function Scene() {
     if (preview) closeRef.current?.focus();
   }, [preview]);
   const closePreview = () => {
+    play("close");
     setPreview(false);
     requestAnimationFrame(() => previewRef.current?.focus());
   };
@@ -221,7 +270,11 @@ export default function Scene() {
   // fade-in (so the text is painted on first load) and the footer photo isn't downloaded.
   const [moved, setMoved] = useState(false);
 
+  // Interface sounds, off by default. The server always renders "off", so hydration matches.
+  const sound = useSyncExternalStore(subscribe, soundOn, () => false);
+
   const select = (next: string) => {
+    if (next !== id) play("whoosh");
     setId(next);
     setMoved(true);
     setPreview(false);
@@ -319,6 +372,7 @@ export default function Scene() {
   // The menu (desktop index or mobile chips) and header controls are kept clear of clouds too.
   const navRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const profilesRef = useRef<HTMLDivElement>(null);
   const chrome = useRef<DOMRect[]>([]);
   useEffect(() => {
     const measure = () => {
@@ -330,6 +384,7 @@ export default function Scene() {
       add(navRef.current);
       add(chips.current);
       add(previewRef.current);
+      add(profilesRef.current);
       for (const c of Array.from(headerRef.current?.children ?? [])) add(c);
       chrome.current = found;
     };
@@ -379,7 +434,15 @@ export default function Scene() {
   const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
 
   return (
-    <div className="sky on-dots fixed inset-0 overflow-hidden" style={vars} data-moved={moved || undefined}>
+    <div
+      className="sky on-dots fixed inset-0 overflow-hidden"
+      style={vars}
+      data-moved={moved || undefined}
+      // Every button and link gives a soft tick when pressed (if sound is on).
+      onClickCapture={(e) => {
+        if ((e.target as Element).closest?.("a, button")) play("tick");
+      }}
+    >
       <Sky spec={sky} zone={zone} />
       <div
         className="footer-photo"
@@ -415,6 +478,7 @@ export default function Scene() {
           <span className="truncate max-[359px]:hidden">{hero.name}</span>
         </button>
         <div className="flex shrink-0 items-center gap-2">
+          <SoundToggle on={sound} style={d(0.32)} className={`intro ${pill} w-8 px-0! max-sm:hidden!`} />
           <a href={hero.resumeLink} {...external} style={d(0.38)} className={`intro ${pill}`}>
             Resume
           </a>
@@ -435,6 +499,28 @@ export default function Scene() {
           </button>
         </div>
       </header>
+
+      {/* Phones: GitHub, LinkedIn and the sound toggle as small icons under the header (desktop has the
+          links in the index and the toggle in the header). Say hello keeps only the toggle: it lists the
+          profiles already. */}
+      <div ref={profilesRef} className="absolute right-5 top-[60px] z-20 flex gap-1 sm:hidden">
+        {!hello &&
+          profiles.map((x, i) => (
+            <a
+              key={x.label}
+              href={x.href}
+              {...external}
+              aria-label={x.label}
+              title={x.label}
+              style={d(0.5 + i * 0.04)}
+              className={`intro ${bareIcon}`}
+            >
+              <InkIcon label={x.label} />
+            </a>
+          ))}
+        {/* On Say hello its intro text (up to 288px wide, top left) would reach under the toggle on narrow phones. */}
+        <SoundToggle on={sound} style={d(0.58)} className={`intro ${bareIcon} ${hello ? "max-[369px]:hidden" : ""}`} />
+      </div>
 
       {hello ? (
         <>
@@ -500,12 +586,15 @@ export default function Scene() {
           </section>
 
           {previewLink && !preview && (
-            <div className="pointer-events-none absolute inset-x-5 top-[64px] z-10 flex justify-center sm:inset-y-[76px] sm:bottom-7 sm:left-[356px] sm:right-[372px] sm:items-center">
+            <div className="pointer-events-none absolute inset-x-5 top-[104px] z-10 flex justify-center sm:inset-y-[76px] sm:bottom-7 sm:left-[356px] sm:right-[372px] sm:items-center">
               <button
                 ref={previewRef}
                 key={scene.id}
                 type="button"
-                onClick={() => setPreview(true)}
+                onClick={() => {
+                  play("open");
+                  setPreview(true);
+                }}
                 className="card-in glass pointer-events-auto flex h-9 w-full max-w-[360px] items-center justify-center gap-2 rounded-full px-4 text-[12px] transition-colors hover:bg-current/10"
               >
                 <Glyph scene={scene} size={16} />
@@ -550,27 +639,18 @@ export default function Scene() {
                           <span className="text-[11px] opacity-80">{s.note}</span>
                         </button>
                         {s.kind === "hello" &&
-                          hero.socials
-                            .filter((x) => x.label === "Github" || x.label === "LinkedIn")
-                            .map((x) => (
-                              <a
-                                key={x.label}
-                                href={x.href}
-                                {...external}
-                                aria-label={x.label}
-                                title={x.label}
-                                className="flex size-[26px] shrink-0 items-center justify-center rounded-full opacity-75 transition hover:bg-current/10 hover:opacity-100"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="size-[14px] bg-current"
-                                  style={{
-                                    mask: `url(/icons/${x.label.toLowerCase()}.svg) center / contain no-repeat`,
-                                    WebkitMask: `url(/icons/${x.label.toLowerCase()}.svg) center / contain no-repeat`,
-                                  }}
-                                />
-                              </a>
-                            ))}
+                          profiles.map((x) => (
+                            <a
+                              key={x.label}
+                              href={x.href}
+                              {...external}
+                              aria-label={x.label}
+                              title={x.label}
+                              className="flex size-[26px] shrink-0 items-center justify-center rounded-full opacity-75 transition hover:bg-current/10 hover:opacity-100"
+                            >
+                              <InkIcon label={x.label} />
+                            </a>
+                          ))}
                       </li>
                     </Fragment>
                   );

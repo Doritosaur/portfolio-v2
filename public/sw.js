@@ -5,7 +5,7 @@
 //   from the cache for speed, then refreshed in the background, so replaced files show up on the
 //   next visit without needing a VERSION bump.
 // Only successful responses are ever cached, so error pages are never served offline.
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = `portfolio-${VERSION}`;
 const PRECACHE = ["/", "/offline", "/me.jpg"];
 

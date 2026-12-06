@@ -42,10 +42,19 @@ export default function Sky({ spec, zone }: { spec: SkySpec; zone: RefObject<DOM
     const xs: number[][] = Array.from({ length: BINS }, () => []);
     const ys: number[][] = Array.from({ length: BINS }, () => []);
     const rs: number[][] = Array.from({ length: BINS }, () => []);
+    // Per-column sines and cosines for the two wave terms of the noise, refilled every frame.
+    let sin1 = new Float64Array(0);
+    let cos1 = sin1;
+    let sin2 = sin1;
+    let cos2 = sin1;
     let W = 0;
     let H = 0;
     let raf = 0;
     let last = performance.now();
+    // With reduced motion the field is still, so it is only redrawn when something changes: a resize,
+    // the text moving, or a new sky easing in.
+    let dirty = true;
+    let lastZone = "";
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -54,6 +63,7 @@ export default function Sky({ spec, zone }: { spec: SkySpec; zone: RefObject<DOM
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dirty = true;
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
@@ -70,14 +80,29 @@ export default function Sky({ spec, zone }: { spec: SkySpec; zone: RefObject<DOM
       const ease = 1 - Math.exp(-3 * dt);
       const s = live.current.spec;
 
-      // ease toward the target sky
+      // Ease toward the target sky. Once a value is closer than its rounding step it snaps to the
+      // target, so the easing actually finishes.
+      let moving = false;
+      const toward = (v: number, target: number, snap: number) => {
+        const n = Math.abs(target - v) <= snap ? target : v + (target - v) * ease;
+        if (n !== v) moving = true;
+        return n;
+      };
       const bg = hex(s.bg);
-      cur.bg = cur.bg.map((v, i) => v + (bg[i] - v) * ease);
+      cur.bg = cur.bg.map((v, i) => toward(v, bg[i], 0.5));
       s.ramp.forEach((c, k) => {
         const t = hex(c);
-        cur.ramp[k] = cur.ramp[k].map((v, i) => v + (t[i] - v) * ease);
+        cur.ramp[k] = cur.ramp[k].map((v, i) => toward(v, t[i], 0.5));
       });
-      cur.angle += (s.angle - cur.angle) * ease;
+      cur.angle = toward(cur.angle, s.angle, 1e-4);
+
+      if (reduced) {
+        const z = live.current.zone.current;
+        const zoneKey = z ? `${z.left},${z.top},${z.right},${z.bottom}` : "";
+        if (!dirty && !moving && zoneKey === lastZone) return;
+        lastZone = zoneKey;
+        dirty = false;
+      }
 
       ctx.fillStyle = `rgb(${cur.bg.map(Math.round).join(",")})`;
       ctx.fillRect(0, 0, W, H);
@@ -102,25 +127,71 @@ export default function Sky({ spec, zone }: { spec: SkySpec; zone: RefObject<DOM
       if (W >= BREAKPOINT) quiet.push([0, H - 500, 330, H]);
       quiet.push([0, 0, 250, 74], [W - 340, 0, W, 74]);
       const fade = 150;
+      const fade2 = fade * fade;
+
+      // The noise is three waves:
+      //   0.22 sin((nx·1.7 + ny·2.3)·2.2 + 1.1t) + 0.18 sin((ny·1.4 − nx·2.6)·2.0 + 0.9t + 1.7) + 0.16 sin(r·4.2 − t)
+      // The first two take a value that is linear in x and y, so linear in the grid indices i and j:
+      // sin(P_i + Q_j) = sin P_i cos Q_j + cos P_i sin Q_j. P_i is tabulated once per frame and Q_j once
+      // per row, which saves two Math.sin calls per dot.
+      const cx = W / 2;
+      const cy = H / 2;
+      const pc = cosA * pitch;
+      const ps = sinA * pitch;
+      const k1x = (1.7 * 2.2) / B;
+      const k1y = (2.3 * 2.2) / B;
+      const k2x = (-2.6 * 2.0) / B;
+      const k2y = (1.4 * 2.0) / B;
+      const a1 = k1x * cx + k1y * cy + t * 1.1;
+      const a2 = k2x * cx + k2y * cy + t * 0.9 + 1.7;
+      const i1 = k1x * pc + k1y * ps;
+      const i2 = k2x * pc + k2y * ps;
+      const j1 = k1y * pc - k1x * ps;
+      const j2 = k2y * pc - k2x * ps;
+      const M = 2 * N + 1;
+      if (sin1.length < M) {
+        sin1 = new Float64Array(M);
+        cos1 = new Float64Array(M);
+        sin2 = new Float64Array(M);
+        cos2 = new Float64Array(M);
+      }
+      for (let k = 0; k < M; k++) {
+        const p1 = a1 + (k - N) * i1;
+        const p2 = a2 + (k - N) * i2;
+        sin1[k] = Math.sin(p1);
+        cos1[k] = Math.cos(p1);
+        sin2[k] = Math.sin(p2);
+        cos2[k] = Math.cos(p2);
+      }
 
       for (let j = -N; j <= N; j++) {
+        const sq1 = Math.sin(j * j1);
+        const cq1 = Math.cos(j * j1);
+        const sq2 = Math.sin(j * j2);
+        const cq2 = Math.cos(j * j2);
         for (let i = -N; i <= N; i++) {
-          const x = W / 2 + (i * cosA - j * sinA) * pitch;
-          const y = H / 2 + (i * sinA + j * cosA) * pitch;
+          const x = cx + i * pc - j * ps;
+          const y = cy + i * ps + j * pc;
           if (x < -pitch || x > W + pitch || y < -pitch || y > H + pitch) continue;
-          const nx = x / B;
-          const ny = y / B;
+          const k = i + N;
+          const rx = x / B - 0.55;
+          const ry = y / B - 0.5;
           let v =
             0.5 +
-            0.22 * Math.sin((nx * 1.7 + ny * 2.3) * 2.2 + t * 1.1) +
-            0.18 * Math.sin((ny * 1.4 - nx * 2.6) * 2.0 + t * 0.9 + 1.7) +
-            0.16 * Math.sin(Math.hypot(nx - 0.55, ny - 0.5) * 4.2 - t);
+            0.22 * (sin1[k] * cq1 + cos1[k] * sq1) +
+            0.18 * (sin2[k] * cq2 + cos2[k] * sq2) +
+            0.16 * Math.sin(Math.sqrt(rx * rx + ry * ry) * 4.2 - t);
           v = smooth(0.12, 0.88, v);
+          // Only dots within `fade` of a quiet zone are calmed; the rest skip the distance math.
           let calm = 0;
           for (const q of quiet) {
             const dx = Math.max(q[0] - x, 0, x - q[2]);
+            if (dx >= fade) continue;
             const dy = Math.max(q[1] - y, 0, y - q[3]);
-            calm = Math.max(calm, 1 - smooth(0, fade, Math.hypot(dx, dy)));
+            if (dy >= fade) continue;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= fade2) continue;
+            calm = Math.max(calm, 1 - smooth(0, fade, Math.sqrt(d2)));
           }
           v *= 1 - 0.9 * calm;
           const bin = Math.min(BINS - 1, Math.floor(v * BINS));

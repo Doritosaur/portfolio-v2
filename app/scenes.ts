@@ -34,16 +34,18 @@ const roleSkies: Record<string, SkyKey> = {
   infosys: "storm",
 };
 
-// Marks fetched from each product's or company's own site. Infosys's is a wordmark, so it sits on a white tile. To add another,
-// drop public/icons/<name>.png in and add it here.
+// Marks fetched from each product's or company's own site, redrawn heavier where they thinned out at icon size
+// (Cryptk) and set on a coloured tile where they were pale on white (Cryptk, Infosys). To add another, drop
+// public/icons/<name>.png in and add it here.
 const roleIcons: Record<string, string> = {
   superlaw: "/icons/superlaw.png",
   ascendeum: "/icons/ascendeum.png",
   cryptk: "/icons/cryptk.svg",
   infosys: "/icons/infosys.svg",
 };
-// Tile colour behind marks that are transparent. Cryptk's is dark ink, so it gets a light tile.
-const iconBg: Record<string, string> = { meridian: "#0a0f14", cryptk: "#f4f4f2", infosys: "#ffffff" };
+// Tile colour behind marks that are transparent. Cryptk's mark is light on its own dark ink and Infosys's
+// white on its brand blue, so no mark sits on a white square.
+const iconBg: Record<string, string> = { meridian: "#0a0f14", cryptk: "#090a0b", infosys: "#3781c2" };
 
 const projectNotes: Record<string, string> = {
   cairn: "Workspace",
